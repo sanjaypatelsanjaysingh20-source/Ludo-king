@@ -1,0 +1,85 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Player online profile, match stats, and free play-only virtual coin wallet scoped to authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Player display name." },
+        "matchesPlayed": { "type": "integer", "description": "Total online matches played." },
+        "wins": { "type": "integer", "description": "Total online wins." },
+        "virtualCoins": { "type": "integer", "description": "Free play-only virtual coin balance (no real-money value)." },
+        "lastDailyBonusEpochMs": { "type": "integer", "description": "Epoch ms of last claimed daily virtual coin bonus." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "matchesPlayed", "wins", "virtualCoins", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII friendly leaderboard entry ranked by virtual coins and wins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "displayName": { "type": "string", "description": "Player display name." },
+        "virtualCoins": { "type": "integer", "description": "Free play-only virtual coin balance." },
+        "wins": { "type": "integer", "description": "Total online wins." },
+        "matchesPlayed": { "type": "integer", "description": "Total online matches played." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "virtualCoins", "wins", "matchesPlayed", "createdAt", "updatedAt"]
+    },
+    "OnlineRoom": {
+      "title": "OnlineRoom",
+      "description": "Real-time multiplayer Ludo room holding players, virtual stake pot, turn state, and 16 token progress values.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string", "description": "UID of the room host." },
+        "roomCode": { "type": "string", "description": "6-character room code matching document ID." },
+        "isPublic": { "type": "boolean", "description": "Whether the waiting room appears in open matchmaking list." },
+        "status": { "type": "string", "enum": ["WAITING", "PLAYING", "FINISHED"], "description": "Room lifecycle status." },
+        "ruleVariant": { "type": "string", "enum": ["CLASSIC", "QUICK"], "description": "Classic or Quick Ludo rules." },
+        "maxPlayers": { "type": "integer", "description": "Maximum seats (2 to 4)." },
+        "entryStake": { "type": "integer", "description": "Play-only virtual coins required per player to join." },
+        "potCoins": { "type": "integer", "description": "Total virtual coin prize pot accumulated in the room." },
+        "memberUids": { "type": "array", "description": "UIDs of joined players (size 1..4)." },
+        "playerNames": { "type": "array", "description": "Display names matching memberUids." },
+        "playerColors": { "type": "array", "description": "Assigned Ludo colors matching memberUids." },
+        "tokensFlat": { "type": "array", "description": "16 integer token progresses (-1..56) for 4 seats x 4 tokens." },
+        "capturesFlat": { "type": "array", "description": "4 integer capture counts per seat." },
+        "currentPlayerIndex": { "type": "integer", "description": "Index of active player in memberUids." },
+        "diceValue": { "type": "integer", "description": "Current die face (1..6)." },
+        "consecutiveSixes": { "type": "integer", "description": "Count of consecutive 6s in current turn." },
+        "turnPhase": { "type": "string", "enum": ["WAITING_FOR_ROLL", "SELECTING_TOKEN", "GAME_OVER"], "description": "Current turn phase." },
+        "lastActionMessage": { "type": "string", "description": "Human-readable status banner." },
+        "winnerColors": { "type": "array", "description": "Final ranked player colors once finished." },
+        "turnNumber": { "type": "integer", "description": "Monotonic turn counter." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "hostUid", "roomCode", "isPublic", "status", "ruleVariant", "maxPlayers",
+        "entryStake", "potCoins",
+        "memberUids", "playerNames", "playerColors", "tokensFlat", "capturesFlat",
+        "currentPlayerIndex", "diceValue", "consecutiveSixes", "turnPhase",
+        "lastActionMessage", "winnerColors", "turnNumber", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private online player profile, stats, and virtual coin balance."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Friendly leaderboard displaying gamer display names, virtual coins, and wins."
+    },
+    "/online_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/OnlineRoom" },
+      "description": "Real-time multiplayer Ludo game rooms with virtual coin stakes."
+    }
+  }
+}

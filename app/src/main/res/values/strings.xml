@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">Ludo King</string>
+    <string name="tagline_royal">Roll the Dice • Rule the Board</string>
+    <string name="mode_vs_computer">Vs Computer</string>
+    <string name="mode_vs_computer_desc">Challenge smart royal bots solo</string>
+    <string name="mode_pass_and_play">Pass &amp; Play</string>
+    <string name="mode_pass_and_play_desc">Play locally with 2 to 4 friends</string>
+    <string name="rules_classic">Classic</string>
+    <string name="rules_classic_desc">All 4 tokens home to win</string>
+    <string name="rules_quick">Quick</string>
+    <string name="rules_quick_desc">First 2 tokens home win • 1 token starts out</string>
+    <string name="players_count_label">Players</string>
+    <string name="rule_style_label">Match Rules</string>
+    <string name="customize_players_label">Players &amp; Colors</string>
+    <string name="start_match_cta">Start Royal Match</string>
+    <string name="resume_match_cta">Resume Current Match</string>
+    <string name="how_to_play_title">How to Play</string>
+    <string name="settings_sound">Sound Effects</string>
+    <string name="settings_music">Background Music</string>
+    <string name="roll_dice_prompt">Tap to Roll</string>
+    <string name="select_token_prompt">Choose a glowing token</string>
+    <string name="ai_thinking_prompt">Thinking…</string>
+    <string name="match_complete_title">Royal Victory!</string>
+    <string name="play_again_cta">Play Again</string>
+    <string name="back_to_lobby_cta">Back to Lobby</string>
+    <string name="exit_match_title">Leave Match?</string>
+    <string name="exit_match_body">Your current board progress will be lost if you return to the lobby.</string>
+    <string name="confirm_leave">Leave</string>
+    <string name="cancel_stay">Keep Playing</string>
+    <string name="virtual_coins_title">Royal Coins Wallet</string>
+    <string name="virtual_coins_disclaimer">Play-only virtual coins • No real-money value</string>
+    <string name="add_free_coins">Add Coins</string>
+    <string name="table_stake_label">Table Stake (Virtual Coins)</string>
+</resources>

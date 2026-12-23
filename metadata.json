@@ -1,0 +1,6 @@
+{
+  "name": "Ludo King",
+  "description": "Royal Ludo board game with Classic and Quick modes, Pass & Play, and smart AI opponents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

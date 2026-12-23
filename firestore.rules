@@ -1,0 +1,196 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.matchesPlayed is int && data.matchesPlayed >= 0 &&
+             data.wins is int && data.wins >= 0 && data.wins <= data.matchesPlayed &&
+             data.virtualCoins is int && data.virtualCoins >= 0 && data.virtualCoins <= 100000000 &&
+             (!('lastDailyBonusEpochMs' in data) || (data.lastDailyBonusEpochMs is int && data.lastDailyBonusEpochMs >= 0));
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.virtualCoins is int && data.virtualCoins >= 0 && data.virtualCoins <= 100000000 &&
+             data.wins is int && data.wins >= 0 &&
+             data.matchesPlayed is int && data.matchesPlayed >= 0 && data.wins <= data.matchesPlayed;
+    }
+
+    function isValidOnlineRoom(data, roomId) {
+      return data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.roomCode is string && data.roomCode == roomId && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 &&
+             data.isPublic is bool &&
+             data.status in ['WAITING', 'PLAYING', 'FINISHED'] &&
+             data.ruleVariant in ['CLASSIC', 'QUICK'] &&
+             data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 4 &&
+             data.entryStake is int && data.entryStake >= 0 && data.entryStake <= 10000 &&
+             data.potCoins is int && data.potCoins >= 0 && data.potCoins <= 40000 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= data.maxPlayers &&
+             data.playerNames is list && data.playerNames.size() == data.memberUids.size() &&
+             data.playerColors is list && data.playerColors.size() == data.memberUids.size() &&
+             data.tokensFlat is list && data.tokensFlat.size() == 16 &&
+             data.capturesFlat is list && data.capturesFlat.size() == 4 &&
+             data.currentPlayerIndex is int && data.currentPlayerIndex >= 0 && data.currentPlayerIndex < data.memberUids.size() &&
+             data.diceValue is int && data.diceValue >= 1 && data.diceValue <= 6 &&
+             data.consecutiveSixes is int && data.consecutiveSixes >= 0 && data.consecutiveSixes <= 3 &&
+             data.turnPhase in ['WAITING_FOR_ROLL', 'SELECTING_TOKEN', 'GAME_OVER'] &&
+             data.lastActionMessage is string && data.lastActionMessage.size() <= 140 &&
+             data.winnerColors is list && data.winnerColors.size() <= 4 &&
+             data.turnNumber is int && data.turnNumber >= 1;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'matchesPlayed', 'wins', 'virtualCoins', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'matchesPlayed', 'wins', 'virtualCoins', 'lastDailyBonusEpochMs', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'matchesPlayed', 'wins', 'virtualCoins', 'lastDailyBonusEpochMs', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /leaderboard/{userId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'virtualCoins', 'wins', 'matchesPlayed', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'virtualCoins', 'wins', 'matchesPlayed', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'virtualCoins', 'wins', 'matchesPlayed', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /online_rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId) &&
+                    (request.auth.uid in existing().memberUids || existing().status == 'WAITING');
+
+      allow list: if isSignedIn() &&
+                     (request.auth.uid in resource.data.memberUids ||
+                      (resource.data.isPublic == true && resource.data.status == 'WAITING'));
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().status == 'WAITING' &&
+                       incoming().potCoins == incoming().entryStake &&
+                       incoming().keys().hasAll([
+                         'hostUid', 'roomCode', 'isPublic', 'status', 'ruleVariant', 'maxPlayers',
+                         'entryStake', 'potCoins',
+                         'memberUids', 'playerNames', 'playerColors', 'tokensFlat', 'capturesFlat',
+                         'currentPlayerIndex', 'diceValue', 'consecutiveSixes', 'turnPhase',
+                         'lastActionMessage', 'winnerColors', 'turnNumber', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'hostUid', 'roomCode', 'isPublic', 'status', 'ruleVariant', 'maxPlayers',
+                         'entryStake', 'potCoins',
+                         'memberUids', 'playerNames', 'playerColors', 'tokensFlat', 'capturesFlat',
+                         'currentPlayerIndex', 'diceValue', 'consecutiveSixes', 'turnPhase',
+                         'lastActionMessage', 'winnerColors', 'turnNumber', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidOnlineRoom(incoming(), roomId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       existing().status != 'FINISHED' &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().isPublic == existing().isPublic &&
+                       incoming().ruleVariant == existing().ruleVariant &&
+                       incoming().maxPlayers == existing().maxPlayers &&
+                       incoming().entryStake == existing().entryStake &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidOnlineRoom(incoming(), roomId) &&
+                       (
+                         // Action 1: Join a waiting room and contribute entryStake to potCoins
+                         (existing().status == 'WAITING' &&
+                          !(request.auth.uid in existing().memberUids) &&
+                          existing().memberUids.size() < existing().maxPlayers &&
+                          incoming().status == 'WAITING' &&
+                          incoming().potCoins == existing().potCoins + existing().entryStake &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'playerNames', 'playerColors', 'tokensFlat', 'potCoins', 'lastActionMessage', 'updatedAt']))
+                         ||
+                         // Action 2: Host starts the match once >= 2 players joined
+                         (existing().status == 'WAITING' &&
+                          request.auth.uid == existing().hostUid &&
+                          existing().memberUids.size() >= 2 &&
+                          incoming().status == 'PLAYING' &&
+                          incoming().potCoins == existing().potCoins &&
+                          incoming().memberUids == existing().memberUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'turnPhase', 'currentPlayerIndex', 'lastActionMessage', 'tokensFlat', 'updatedAt']))
+                         ||
+                         // Action 3: Active turn player executes roll/move during PLAYING
+                         (existing().status == 'PLAYING' &&
+                          existing().memberUids[existing().currentPlayerIndex] == request.auth.uid &&
+                          incoming().potCoins == existing().potCoins &&
+                          incoming().memberUids == existing().memberUids &&
+                          incoming().status in ['PLAYING', 'FINISHED'] &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'tokensFlat', 'capturesFlat', 'currentPlayerIndex', 'diceValue',
+                            'consecutiveSixes', 'turnPhase', 'lastActionMessage', 'winnerColors',
+                            'status', 'turnNumber', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomId) &&
+                       existing().hostUid == request.auth.uid &&
+                       existing().status == 'WAITING';
+    }
+  }
+}
